@@ -1,0 +1,27 @@
+# Compiled Java class files
+*.class
+
+# Build and compilation output directories
+bin/
+out/
+
+# Runtime and generated output directories
+reports/
+scratch/
+
+# IDE configurations
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# OS generated files
+Thumbs.db
+.DS_Store
+
+# Local database credentials (must never be committed)
+config/db.properties
+config/*.properties
+!config/db.properties.example
