@@ -31,9 +31,9 @@ if %errorlevel% neq 0 (
 )
 
 :: 3. Check MySQL Connector/J JAR in lib/
-if not exist "lib\mysql-connector-j-8.4.0.jar" (
+if not exist "lib\*.jar" (
     echo [ERROR] MySQL Connector/J JDBC driver not found!
-    echo Expected file: lib\mysql-connector-j-8.4.0.jar
+    echo Expected JAR file inside lib directory.
     echo.
     pause
     exit /b 1
@@ -63,7 +63,7 @@ if not exist "bin" mkdir "bin"
 
 :: 6. Compile Java Sources
 echo [1/2] Compiling NextStep Java source files...
-javac -d bin -cp "lib\mysql-connector-j-8.4.0.jar" src\com\nextstep\model\*.java src\com\nextstep\database\*.java src\com\nextstep\dao\*.java src\com\nextstep\service\*.java src\com\nextstep\util\*.java src\com\nextstep\Main.java
+javac -d bin -cp "lib\*" src\com\nextstep\model\*.java src\com\nextstep\database\*.java src\com\nextstep\dao\*.java src\com\nextstep\service\*.java src\com\nextstep\util\*.java src\com\nextstep\Main.java
 set COMPILE_STATUS=%errorlevel%
 
 if %COMPILE_STATUS% neq 0 (
@@ -79,7 +79,7 @@ echo [2/2] Launching NextStep Campus Recruitment System...
 echo.
 
 :: 7. Execute Application with Classpath
-java -cp "bin;lib\mysql-connector-j-8.4.0.jar" com.nextstep.Main
+java -cp "bin;lib\*" com.nextstep.Main
 set APP_STATUS=%errorlevel%
 
 if %APP_STATUS% neq 0 (
