@@ -5,6 +5,7 @@ import com.nextstep.dao.CompanyDAO;
 import com.nextstep.dao.JobDAO;
 import com.nextstep.dao.StudentDAO;
 import com.nextstep.dao.UserDAO;
+import com.nextstep.database.DatabaseConnection;
 import com.nextstep.model.Application;
 import com.nextstep.model.ApplicationStatus;
 import com.nextstep.model.Company;
@@ -66,6 +67,16 @@ public class Main {
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final String PASSWORD_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
 
+    // Fixed demo-only credentials for Gateway option 4 (Quick Demo Sign-In).
+    // Seeded on first use with PBKDF2 hashing via AuthService; demo/presentation
+    // use only — do not reuse this password for real accounts.
+    private static final String DEMO_PASSWORD = "Demo@1234";
+    private static final String DEMO_STUDENT_USERNAME = "vihaan_2510";
+    private static final String DEMO_STUDENT_ID = "2510990750";
+    private static final String DEMO_STUDENT_EMAIL = "vihaan.2510990750@university.edu";
+    private static final String DEMO_OFFICER_USERNAME = "officer_vihaan";
+    private static final String DEMO_OFFICER_EMAIL = "tpo.vihaan@university.edu";
+
     /**
      * Generates a strong, unpredictable temporary demo password at runtime using SecureRandom.
      * Never stores hardcoded passwords in source code, configuration, or documentation.
@@ -124,6 +135,10 @@ public class Main {
     }
 
     public static void main(String[] args) {
+        // Self-heal databases created before newer tables (e.g. events) existed:
+        // schema.sql is fully idempotent (CREATE TABLE IF NOT EXISTS).
+        DatabaseConnection.ensureSchema();
+
         Main app = new Main();
         Scanner scanner = new Scanner(System.in);
 
@@ -146,12 +161,13 @@ public class Main {
                 case 1 -> handleStudentWorkflow(scanner);
                 case 2 -> handlePlacementOfficerWorkflow(scanner);
                 case 3 -> showCampusRecruitmentStatistics(scanner);
+                case 4 -> handleQuickDemoSignIn(scanner);
                 case 0 -> {
                     System.out.println("\nThank you for using NextStep. Goodbye!");
                     inApp = false;
                 }
                 default -> {
-                    System.out.println(ConsoleTheme.warn("[WARN] Invalid choice. Please enter 0, 1, 2, or 3."));
+                    System.out.println(ConsoleTheme.warn("[WARN] Invalid choice. Please enter 0, 1, 2, or 3. For Quick Demo Sign-In, enter 4."));
                     System.out.println(ConsoleTheme.divider("----------------------------------------------------------------"));
                 }
             }
@@ -166,7 +182,7 @@ public class Main {
      * Displays Page 1 — Welcome & Unified Campus Gateway and dispatches chosen role/metrics.
      * 
      * @param scanner active Scanner
-     * @return int chosen option (1 for Student, 2 for Officer, 3 for Stats, 0 for Exit)
+     * @return int chosen option (1 for Student, 2 for Officer, 3 for Stats, 4 for Quick Demo Sign-In, 0 for Exit)
      */
     public int showWelcomeGateway(Scanner scanner) {
         clearConsole();
@@ -189,10 +205,12 @@ public class Main {
                 return 2;
             } else if ("3".equals(input)) {
                 return 3;
+            } else if ("4".equals(input)) {
+                return 4;
             } else if ("0".equals(input)) {
                 return 0;
             } else {
-                System.out.println(ConsoleTheme.warn("[WARN] Invalid choice. Please enter 0, 1, 2, or 3."));
+                System.out.println(ConsoleTheme.warn("[WARN] Invalid choice. Please enter 0, 1, 2, or 3. For Quick Demo Sign-In, enter 4."));
                 System.out.println(ConsoleTheme.divider("----------------------------------------------------------------"));
             }
         }
@@ -233,8 +251,117 @@ public class Main {
         System.out.println(ConsoleTheme.text("                  1. Student Portal"));
         System.out.println(ConsoleTheme.text("                  2. Placement Officer Portal"));
         System.out.println(ConsoleTheme.text("                  3. View Campus Recruitment Statistics"));
+        System.out.println(ConsoleTheme.cyan("                  4. Quick Demo Sign-In") + ConsoleTheme.dim(" (1-click demo access)"));
         System.out.println(ConsoleTheme.text("                  0. Exit System"));
         System.out.println(ConsoleTheme.divider("----------------------------------------------------------------"));
+    }
+
+    /**
+     * Gateway option 4 — Quick Demo Sign-In. One-click entry into the fixed
+     * demo Student / Placement Officer accounts for presentations. Accounts
+     * are seeded on first use (PBKDF2-hashed) and their password is re-synced
+     * to the documented demo password, so demo access works even if the same
+     * demo identity was previously registered via the [A] autofill flow
+     * (which assigns a random temporary password).
+     */
+    private void handleQuickDemoSignIn(Scanner scanner) {
+        while (true) {
+            clearConsole();
+            System.out.println(ConsoleTheme.border("================================================================"));
+            System.out.println(ConsoleTheme.header("           NEXTSTEP | CAMPUS RECRUITMENT SYSTEM (2026)"));
+            System.out.println(ConsoleTheme.header("                    QUICK DEMO SIGN-IN"));
+            System.out.println(ConsoleTheme.border("================================================================"));
+            System.out.println(ConsoleTheme.dim("  Demo Student   : " + DEMO_STUDENT_USERNAME + "  (USN: " + DEMO_STUDENT_ID + ")"));
+            System.out.println(ConsoleTheme.dim("  Demo Officer   : " + DEMO_OFFICER_USERNAME));
+            System.out.println(ConsoleTheme.dim("  Demo Password  : " + DEMO_PASSWORD + "  (demo use only)"));
+            System.out.println(ConsoleTheme.cyan("  ┌──────────────────────────────────────────────────────────┐"));
+            System.out.println(ConsoleTheme.cyan("  │") + ConsoleTheme.text("                    SELECT DEMO ACCOUNT                   ") + ConsoleTheme.cyan("│"));
+            System.out.println(ConsoleTheme.cyan("  └──────────────────────────────────────────────────────────┘"));
+            System.out.println(ConsoleTheme.text("                  1. Demo Student Sign-In"));
+            System.out.println(ConsoleTheme.text("                  2. Demo Placement Officer Sign-In"));
+            System.out.println(ConsoleTheme.text("                  0. Back to Gateway"));
+            System.out.println(ConsoleTheme.divider("----------------------------------------------------------------"));
+            System.out.print(ConsoleTheme.prompt("Enter your choice: "));
+            if (!scanner.hasNextLine()) {
+                return;
+            }
+            String input = scanner.nextLine().trim();
+            if (System.console() == null) {
+                System.out.println(input);
+            }
+            System.out.println(ConsoleTheme.border("================================================================"));
+
+            if ("1".equals(input)) {
+                if (quickDemoStudentSignIn(scanner)) {
+                    return;
+                }
+            } else if ("2".equals(input)) {
+                if (quickDemoOfficerSignIn(scanner)) {
+                    return;
+                }
+            } else if ("0".equals(input)) {
+                return;
+            } else {
+                System.out.println(ConsoleTheme.warn("[WARN] Invalid choice. Please enter 1, 2, or 0."));
+                System.out.println(ConsoleTheme.divider("----------------------------------------------------------------"));
+            }
+        }
+    }
+
+    private boolean quickDemoStudentSignIn(Scanner scanner) {
+        try {
+            if (!userDAO.existsByUsername(DEMO_STUDENT_USERNAME)) {
+                if (studentDAO.existsByStudentId(DEMO_STUDENT_ID) || userDAO.existsByEmail(DEMO_STUDENT_EMAIL)) {
+                    System.out.println(ConsoleTheme.warn("[WARN] Demo student identity is already registered under a different username."));
+                    System.out.println(ConsoleTheme.dim("  Use normal Student Sign-In with that account, or register a new student."));
+                    return false;
+                }
+                authService.registerStudent(DEMO_STUDENT_USERNAME, DEMO_PASSWORD, DEMO_STUDENT_EMAIL,
+                        DEMO_STUDENT_ID, "Vihaan Mehta", "9876543210", "Computer Science",
+                        8.75, 0, 2026, Arrays.asList("Java", "Spring Boot", "SQL", "Git", "Docker"));
+                System.out.println(ConsoleTheme.success("[DEMO] Demo student account '" + DEMO_STUDENT_USERNAME + "' created."));
+            } else {
+                userDAO.updatePasswordHash(DEMO_STUDENT_USERNAME, AuthService.hashPassword(DEMO_PASSWORD));
+            }
+        } catch (IllegalArgumentException e) {
+            System.out.println(ConsoleTheme.red("[ERROR] Demo student seed failed: " + e.getMessage()));
+            return false;
+        } catch (SQLException e) {
+            System.out.println(ConsoleTheme.red("[ERROR] Database error during demo sign-in: " + e.getMessage()));
+            return false;
+        }
+        return processStudentSignIn(scanner, DEMO_STUDENT_USERNAME, DEMO_PASSWORD);
+    }
+
+    private boolean quickDemoOfficerSignIn(Scanner scanner) {
+        try {
+            if (!userDAO.existsByUsername(DEMO_OFFICER_USERNAME)) {
+                if (userDAO.existsByEmail(DEMO_OFFICER_EMAIL)) {
+                    System.out.println(ConsoleTheme.warn("[WARN] Demo officer email is already registered under a different username."));
+                    System.out.println(ConsoleTheme.dim("  Use normal Officer Sign-In with that account instead."));
+                    return false;
+                }
+                authService.registerPlacementOfficer(DEMO_OFFICER_USERNAME, DEMO_PASSWORD, DEMO_OFFICER_EMAIL);
+                System.out.println(ConsoleTheme.success("[DEMO] Demo officer account '" + DEMO_OFFICER_USERNAME + "' created."));
+            } else {
+                userDAO.updatePasswordHash(DEMO_OFFICER_USERNAME, AuthService.hashPassword(DEMO_PASSWORD));
+            }
+
+            User user = authService.login(DEMO_OFFICER_USERNAME, DEMO_PASSWORD);
+            if (user == null || user.getRole() != Role.PLACEMENT_OFFICER) {
+                System.out.println(ConsoleTheme.red("[ERROR] Demo officer sign-in failed: account '" + DEMO_OFFICER_USERNAME + "' does not have Placement Officer privileges."));
+                return false;
+            }
+            System.out.println("\n[SUCCESS] Login successful! Welcome, Placement Officer " + user.getUsername() + ".");
+            placementOfficerPortal(scanner, user);
+            return true;
+        } catch (IllegalArgumentException e) {
+            System.out.println(ConsoleTheme.red("[ERROR] Demo officer seed failed: " + e.getMessage()));
+            return false;
+        } catch (SQLException e) {
+            System.out.println(ConsoleTheme.red("[ERROR] Database error during demo sign-in: " + e.getMessage()));
+            return false;
+        }
     }
 
     /**
@@ -1720,6 +1847,7 @@ public class Main {
         System.out.println(ConsoleTheme.text("    2. Check Job Eligibility & Skill Match (Instant Evaluation)"));
         System.out.println(ConsoleTheme.text("    3. Apply for an Eligible Job / Verified Opening"));
         System.out.println(ConsoleTheme.text("    4. View My Applications & Review Status"));
+        System.out.println(ConsoleTheme.text("    5. View My Profile"));
         System.out.println(ConsoleTheme.text("    0. Sign Out / Lock Session"));
         System.out.println(ConsoleTheme.border("================================================================"));
     }
@@ -1754,6 +1882,7 @@ public class Main {
                 case "2" -> showEligibilityAndSkillAnalysis(scanner, student);
                 case "3" -> showApplicationConfirmation(scanner, student);
                 case "4" -> viewStudentApplications(student);
+                case "5" -> showStudentProfile(scanner, student, user);
                 case "0" -> {
                     System.out.println("\nSigning out from Student Portal...");
                     inPortal = false;
@@ -1910,6 +2039,274 @@ public class Main {
         }
     }
 
+    /**
+     * Student Portal option 5 — My Profile page.
+     * Displays the signed-in student's account and academic profile (refreshed
+     * from MySQL) along with an application-status summary.
+     */
+    public void showStudentProfile(Scanner scanner, Student student, User user) {
+        clearConsole();
+        System.out.println(ConsoleTheme.border("================================================================"));
+        System.out.println(ConsoleTheme.header("                    NEXTSTEP | STUDENT PORTAL"));
+        System.out.println(ConsoleTheme.header("                        MY PROFILE"));
+        System.out.println(ConsoleTheme.border("================================================================"));
+
+        Student profile = student;
+        try {
+            if (user != null) {
+                Student fresh = studentDAO.findByUserId(user.getId());
+                if (fresh != null) {
+                    profile = fresh;
+                }
+            }
+        } catch (SQLException e) {
+            System.out.println(ConsoleTheme.warn("  [WARN] Could not refresh profile from database: " + e.getMessage()));
+        }
+
+        String fullName = (profile != null && profile.getFullName() != null) ? profile.getFullName() : "N/A";
+        String usn = (profile != null && profile.getStudentId() != null) ? profile.getStudentId() : "N/A";
+        String username = (user != null && user.getUsername() != null) ? user.getUsername() : "N/A";
+        String email = (user != null && user.getEmail() != null) ? user.getEmail() : "N/A";
+        String phone = (profile != null && profile.getPhone() != null) ? profile.getPhone() : "N/A";
+        String branch = (profile != null && profile.getBranch() != null) ? profile.getBranch() : "N/A";
+        double cgpa = (profile != null) ? profile.getCgpa() : 0.0;
+        int backlogs = (profile != null) ? profile.getActiveBacklogs() : 0;
+        int gradYear = (profile != null) ? profile.getGraduationYear() : 2026;
+        List<String> skills = (profile != null && profile.getSkills() != null) ? profile.getSkills() : Collections.emptyList();
+        String createdAt = (user != null && user.getCreatedAt() != null)
+                ? user.getCreatedAt().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+                : "N/A";
+
+        System.out.println(ConsoleTheme.cyan("  ┌──────────────────────────────────────────────────────────┐"));
+        System.out.println(ConsoleTheme.cyan("  │") + ConsoleTheme.header("           PERSONAL & ACADEMIC DETAILS                    ") + ConsoleTheme.cyan("│"));
+        System.out.println(ConsoleTheme.cyan("  └──────────────────────────────────────────────────────────┘"));
+        System.out.println(ConsoleTheme.label("  Full Name                 : ") + ConsoleTheme.text(fullName));
+        System.out.println(ConsoleTheme.label("  University USN            : ") + ConsoleTheme.text(usn));
+        System.out.println(ConsoleTheme.label("  Username                  : ") + ConsoleTheme.text(username));
+        System.out.println(ConsoleTheme.label("  Email Address             : ") + ConsoleTheme.text(email));
+        System.out.println(ConsoleTheme.label("  Phone Number              : ") + ConsoleTheme.text(phone));
+        System.out.println(ConsoleTheme.label("  Degree Branch             : ") + ConsoleTheme.text(branch));
+        System.out.println(ConsoleTheme.label("  Academic CGPA             : ") + ConsoleTheme.text(String.format(Locale.US, "%.2f", cgpa)));
+        System.out.println(ConsoleTheme.label("  Active Backlogs           : ") + ConsoleTheme.text(String.valueOf(backlogs)));
+        System.out.println(ConsoleTheme.label("  Graduation Year           : ") + ConsoleTheme.text(String.valueOf(gradYear)));
+        System.out.println(ConsoleTheme.label("  Account Created           : ") + ConsoleTheme.text(createdAt));
+        System.out.println(ConsoleTheme.label("  Registered Skills         : ") + ConsoleTheme.text(
+                skills.isEmpty() ? "No skills registered yet" : String.join(", ", skills)));
+        System.out.println();
+
+        System.out.println(ConsoleTheme.cyan("  ┌──────────────────────────────────────────────────────────┐"));
+        System.out.println(ConsoleTheme.cyan("  │") + ConsoleTheme.header("           APPLICATION SUMMARY                          ") + ConsoleTheme.cyan("│"));
+        System.out.println(ConsoleTheme.cyan("  └──────────────────────────────────────────────────────────┘"));
+        long totalApps = 0;
+        long appliedCount = 0;
+        long shortlistedCount = 0;
+        long selectedCount = 0;
+        long rejectedCount = 0;
+        try {
+            if (profile != null) {
+                List<Application> apps = recruitmentService.getStudentApplications(profile.getId());
+                totalApps = apps.size();
+                Map<ApplicationStatus, Long> summary = apps.stream()
+                        .collect(Collectors.groupingBy(Application::getStatus, Collectors.counting()));
+                appliedCount = summary.getOrDefault(ApplicationStatus.APPLIED, 0L);
+                shortlistedCount = summary.getOrDefault(ApplicationStatus.SHORTLISTED, 0L);
+                selectedCount = summary.getOrDefault(ApplicationStatus.SELECTED, 0L);
+                rejectedCount = summary.getOrDefault(ApplicationStatus.REJECTED, 0L);
+            }
+        } catch (SQLException e) {
+            System.out.println(ConsoleTheme.warn("  [WARN] Application summary unavailable: " + e.getMessage()));
+        }
+        System.out.println(ConsoleTheme.label("  Total Applications        : ") + ConsoleTheme.text(String.valueOf(totalApps)));
+        System.out.println(ConsoleTheme.label("  Pending Review (APPLIED)  : ") + ConsoleTheme.cyan(String.valueOf(appliedCount)));
+        System.out.println(ConsoleTheme.label("  SHORTLISTED               : ") + ConsoleTheme.blue(String.valueOf(shortlistedCount)));
+        System.out.println(ConsoleTheme.label("  SELECTED (Placed)         : ") + ConsoleTheme.success(String.valueOf(selectedCount)));
+        System.out.println(ConsoleTheme.label("  REJECTED                  : ") + ConsoleTheme.red(String.valueOf(rejectedCount)));
+        System.out.println();
+
+        System.out.println(ConsoleTheme.border("================================================================"));
+        System.out.println(ConsoleTheme.text("                  1. Edit Profile"));
+        System.out.println(ConsoleTheme.text("                  0. Back to Student Dashboard"));
+        System.out.print(ConsoleTheme.prompt("Enter your choice (Press ENTER for Back): "));
+        if (!scanner.hasNextLine()) {
+            return;
+        }
+        String choice = scanner.nextLine().trim();
+        if (System.console() == null) {
+            System.out.println(choice);
+        }
+        if ("1".equals(choice) || "E".equalsIgnoreCase(choice) || "EDIT".equalsIgnoreCase(choice)) {
+            if (editStudentProfile(scanner, profile, student, user)) {
+                showStudentProfile(scanner, student, user);
+            }
+        }
+    }
+
+    /**
+     * Edit Profile flow for students. Each field shows its current value in
+     * brackets; pressing ENTER keeps it. USN and Username are permanent
+     * identity fields and cannot be changed. Invalid entries warn and keep
+     * the current value instead of aborting the whole form.
+     *
+     * @return true if the profile was saved (caller re-renders the profile)
+     */
+    private boolean editStudentProfile(Scanner scanner, Student profile, Student portalStudent, User user) {
+        if (profile == null) {
+            System.out.println(ConsoleTheme.warn("[WARN] Student profile not found. Cannot edit."));
+            return false;
+        }
+
+        clearConsole();
+        System.out.println(ConsoleTheme.border("================================================================"));
+        System.out.println(ConsoleTheme.header("                    NEXTSTEP | STUDENT PORTAL"));
+        System.out.println(ConsoleTheme.header("                       EDIT MY PROFILE"));
+        System.out.println(ConsoleTheme.border("================================================================"));
+        System.out.println(ConsoleTheme.cyan("  Press ENTER on any field to keep the current value in [brackets]."));
+        System.out.println(ConsoleTheme.dim("  USN (" + profile.getStudentId() + ") and Username ("
+                + (user != null ? user.getUsername() : "N/A") + ") cannot be changed."));
+        System.out.println(ConsoleTheme.divider("----------------------------------------------------------------"));
+
+        String fullName = profile.getFullName();
+        String nameInput = readField(scanner, "Full Name                    : [" + fullName + "] ");
+        if (!nameInput.isEmpty()) {
+            fullName = nameInput;
+        }
+
+        String email = (user != null) ? user.getEmail() : null;
+        String newEmail = email;
+        if (user != null) {
+            String emailInput = readField(scanner, "Email Address              : [" + email + "] ");
+            if (!emailInput.isEmpty()) {
+                if (!ValidationUtil.isValidEmail(emailInput)) {
+                    System.out.println(ConsoleTheme.warn("[WARN] Invalid email format. Keeping current email."));
+                } else if (emailInput.equalsIgnoreCase(email)) {
+                    newEmail = email;
+                } else {
+                    try {
+                        if (userDAO.existsByEmail(emailInput)) {
+                            System.out.println(ConsoleTheme.warn("[WARN] Email already registered to another account. Keeping current email."));
+                        } else {
+                            newEmail = emailInput;
+                        }
+                    } catch (SQLException e) {
+                        System.out.println(ConsoleTheme.warn("[WARN] Could not verify email uniqueness: " + e.getMessage() + ". Keeping current email."));
+                    }
+                }
+            }
+        }
+
+        String phone = profile.getPhone();
+        String phoneInput = readField(scanner, "Phone Number               : [" + phone + "] ");
+        if (!phoneInput.isEmpty()) {
+            if (ValidationUtil.isValidPhone(phoneInput)) {
+                phone = phoneInput;
+            } else {
+                System.out.println(ConsoleTheme.warn("[WARN] Phone must be exactly 10 digits. Keeping current phone."));
+            }
+        }
+
+        String branch = profile.getBranch();
+        String branchInput = readField(scanner, "Degree Branch              : [" + branch + "] ");
+        if (!branchInput.isEmpty()) {
+            branch = branchInput;
+        }
+
+        double cgpa = profile.getCgpa();
+        String cgpaInput = readField(scanner, "Academic CGPA              : [" + String.format(Locale.US, "%.2f", cgpa) + "] ");
+        if (!cgpaInput.isEmpty()) {
+            try {
+                double parsedCgpa = Double.parseDouble(cgpaInput);
+                if (ValidationUtil.isValidCgpa(parsedCgpa)) {
+                    cgpa = parsedCgpa;
+                } else {
+                    System.out.println(ConsoleTheme.warn("[WARN] CGPA must be between 0.00 and 10.00. Keeping current CGPA."));
+                }
+            } catch (NumberFormatException e) {
+                System.out.println(ConsoleTheme.warn("[WARN] CGPA must be a number. Keeping current CGPA."));
+            }
+        }
+
+        int backlogs = profile.getActiveBacklogs();
+        String backlogsInput = readField(scanner, "Active Backlogs            : [" + backlogs + "] ");
+        if (!backlogsInput.isEmpty()) {
+            try {
+                int parsedBacklogs = Integer.parseInt(backlogsInput);
+                if (ValidationUtil.isValidBacklogs(parsedBacklogs)) {
+                    backlogs = parsedBacklogs;
+                } else {
+                    System.out.println(ConsoleTheme.warn("[WARN] Backlogs cannot be negative. Keeping current value."));
+                }
+            } catch (NumberFormatException e) {
+                System.out.println(ConsoleTheme.warn("[WARN] Backlogs must be a whole number. Keeping current value."));
+            }
+        }
+
+        int gradYear = profile.getGraduationYear();
+        String gradYearInput = readField(scanner, "Graduation Year            : [" + gradYear + "] ");
+        if (!gradYearInput.isEmpty()) {
+            try {
+                int parsedYear = Integer.parseInt(gradYearInput);
+                if (ValidationUtil.isValidGraduationYear(parsedYear)) {
+                    gradYear = parsedYear;
+                } else {
+                    System.out.println(ConsoleTheme.warn("[WARN] Graduation year must be between 2020 and 2035. Keeping current year."));
+                }
+            } catch (NumberFormatException e) {
+                System.out.println(ConsoleTheme.warn("[WARN] Graduation year must be a whole number. Keeping current year."));
+            }
+        }
+
+        List<String> skills = profile.getSkills();
+        String skillsInput = readField(scanner, "Technical Skills           : ["
+                + (skills.isEmpty() ? "none" : String.join(", ", skills)) + "] ");
+        if (!skillsInput.isEmpty()) {
+            List<String> parsedSkills = ValidationUtil.parseCommaSeparatedList(skillsInput);
+            if (!parsedSkills.isEmpty()) {
+                skills = parsedSkills;
+            } else {
+                System.out.println(ConsoleTheme.warn("[WARN] No valid skills entered. Keeping current skills."));
+            }
+        }
+
+        System.out.println(ConsoleTheme.divider("----------------------------------------------------------------"));
+        profile.setFullName(fullName);
+        profile.setPhone(phone);
+        profile.setBranch(branch);
+        profile.setCgpa(cgpa);
+        profile.setActiveBacklogs(backlogs);
+        profile.setGraduationYear(gradYear);
+        profile.setSkills(skills);
+
+        try {
+            if (!studentDAO.updateStudentProfile(profile, skills)) {
+                System.out.println(ConsoleTheme.red("[ERROR] Profile update failed: student record not found."));
+                return false;
+            }
+            if (user != null && newEmail != null && !newEmail.equalsIgnoreCase(email)) {
+                if (!userDAO.updateEmail(user.getUsername(), newEmail)) {
+                    System.out.println(ConsoleTheme.warn("[WARN] Profile saved, but email could not be updated."));
+                } else {
+                    user.setEmail(newEmail);
+                }
+            }
+        } catch (SQLException e) {
+            System.out.println(ConsoleTheme.red("[ERROR] Database error while saving profile: " + e.getMessage()));
+            return false;
+        }
+
+        if (portalStudent != null && portalStudent != profile) {
+            portalStudent.setFullName(profile.getFullName());
+            portalStudent.setPhone(profile.getPhone());
+            portalStudent.setBranch(profile.getBranch());
+            portalStudent.setCgpa(profile.getCgpa());
+            portalStudent.setActiveBacklogs(profile.getActiveBacklogs());
+            portalStudent.setGraduationYear(profile.getGraduationYear());
+            portalStudent.setSkills(profile.getSkills());
+        }
+
+        System.out.println(ConsoleTheme.success("[SUCCESS] Profile updated successfully!"));
+        return true;
+    }
+
     private void viewStudentApplications(Student student) {
         System.out.println(ConsoleTheme.header("\n--- MY APPLICATION HISTORY ---"));
         try {
@@ -1979,6 +2376,7 @@ public class Main {
         System.out.println(ConsoleTheme.text("    [3] Export Placement Audit Ledger (CSV File)"));
         System.out.println(ConsoleTheme.text("    [4] Manage Placement Events (Create / View / Update)"));
         System.out.println(ConsoleTheme.text("    [5] Presentation Visibility & Demo Controls"));
+        System.out.println(ConsoleTheme.text("    [6] View My Profile"));
         System.out.println(ConsoleTheme.text("    [0] Sign Out"));
         System.out.println(ConsoleTheme.border("================================================================"));
     }
@@ -2009,6 +2407,7 @@ public class Main {
                 case "3" -> exportApplicationsToCsvFlow(officer);
                 case "4" -> showEventManagementMenu(scanner, officer);
                 case "5" -> showPresentationControls(scanner);
+                case "6" -> showOfficerProfile(scanner, officer);
                 case "0" -> {
                     System.out.println("\nSigning out from Placement Officer Portal...");
                     inPortal = false;
@@ -2016,6 +2415,137 @@ public class Main {
                 default -> System.out.println("[WARN] Invalid option. Please try again.");
             }
         }
+    }
+
+    /**
+     * Placement Officer Portal option [6] — My Profile page.
+     * Displays the signed-in officer's account details along with the same
+     * live administration tallies shown on the officer dashboard.
+     */
+    public void showOfficerProfile(Scanner scanner, User officer) {
+        clearConsole();
+        System.out.println(ConsoleTheme.border("================================================================"));
+        System.out.println(ConsoleTheme.header("              NEXTSTEP | PLACEMENT OFFICER PORTAL"));
+        System.out.println(ConsoleTheme.header("                        MY PROFILE"));
+        System.out.println(ConsoleTheme.border("================================================================"));
+
+        String username = (officer != null && officer.getUsername() != null) ? officer.getUsername() : "N/A";
+        String email = (officer != null && officer.getEmail() != null) ? officer.getEmail() : "N/A";
+        String role = (officer != null && officer.getRole() != null) ? officer.getRole().name() : "PLACEMENT_OFFICER";
+        String officerId = (officer != null && officer.getId() > 0)
+                ? ("OFF-2026-" + String.format("%03d", officer.getId() % 1000))
+                : "OFF-2026-001";
+        String createdAt = (officer != null && officer.getCreatedAt() != null)
+                ? officer.getCreatedAt().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+                : "N/A";
+
+        System.out.println(ConsoleTheme.cyan("  ┌──────────────────────────────────────────────────────────┐"));
+        System.out.println(ConsoleTheme.cyan("  │") + ConsoleTheme.header("           OFFICER ACCOUNT DETAILS                      ") + ConsoleTheme.cyan("│"));
+        System.out.println(ConsoleTheme.cyan("  └──────────────────────────────────────────────────────────┘"));
+        System.out.println(ConsoleTheme.label("  Officer ID                : ") + ConsoleTheme.text(officerId));
+        System.out.println(ConsoleTheme.label("  Username                  : ") + ConsoleTheme.text(username));
+        System.out.println(ConsoleTheme.label("  Official Email            : ") + ConsoleTheme.text(email));
+        System.out.println(ConsoleTheme.label("  Role                      : ") + ConsoleTheme.text(role + " (TPO Admin)"));
+        System.out.println(ConsoleTheme.label("  Account Created           : ") + ConsoleTheme.text(createdAt));
+        System.out.println();
+
+        long openDrives = 0;
+        long totalApplicants = 0;
+        long shortlistedCount = 0;
+        long upcomingEvents = 0;
+        try {
+            if (recruitmentService != null) {
+                openDrives = recruitmentService.countOpenJobs();
+                upcomingEvents = recruitmentService.countUpcomingEvents();
+                if (officer != null) {
+                    List<Application> apps = recruitmentService.getAllApplications(officer);
+                    totalApplicants = apps.size();
+                    shortlistedCount = apps.stream()
+                            .filter(a -> a.getStatus() == ApplicationStatus.SHORTLISTED).count();
+                }
+            }
+        } catch (SQLException e) {
+            System.out.println(ConsoleTheme.warn("  [WARN] Administration summary unavailable: " + e.getMessage()));
+        }
+
+        System.out.println(ConsoleTheme.cyan("  ┌──────────────────────────────────────────────────────────┐"));
+        System.out.println(ConsoleTheme.cyan("  │") + ConsoleTheme.header("           ADMINISTRATION SUMMARY                       ") + ConsoleTheme.cyan("│"));
+        System.out.println(ConsoleTheme.cyan("  └──────────────────────────────────────────────────────────┘"));
+        System.out.println(ConsoleTheme.label("  Open Recruitment Drives   : ") + ConsoleTheme.text(String.valueOf(openDrives)));
+        System.out.println(ConsoleTheme.label("  Total Applicants Managed  : ") + ConsoleTheme.text(String.valueOf(totalApplicants)));
+        System.out.println(ConsoleTheme.label("  Students SHORTLISTED      : ") + ConsoleTheme.blue(String.valueOf(shortlistedCount)));
+        System.out.println(ConsoleTheme.label("  Upcoming Events           : ") + ConsoleTheme.text(String.valueOf(upcomingEvents)));
+        System.out.println();
+
+        System.out.println(ConsoleTheme.border("================================================================"));
+        System.out.println(ConsoleTheme.text("    [1] Edit Profile"));
+        System.out.println(ConsoleTheme.text("    [0] Back to Officer Dashboard"));
+        System.out.print(ConsoleTheme.prompt("Enter your choice (Press ENTER for Back): "));
+        if (!scanner.hasNextLine()) {
+            return;
+        }
+        String choice = scanner.nextLine().trim();
+        if (System.console() == null) {
+            System.out.println(choice);
+        }
+        if ("1".equals(choice) || "E".equalsIgnoreCase(choice) || "EDIT".equalsIgnoreCase(choice)) {
+            if (editOfficerProfile(scanner, officer)) {
+                showOfficerProfile(scanner, officer);
+            }
+        }
+    }
+
+    /**
+     * Edit Profile flow for placement officers. The official email is the
+     * editable account field; Username, Officer ID and Role are permanent
+     * identity fields and cannot be changed. Pressing ENTER keeps the
+     * current email. Invalid or duplicate emails warn and keep current.
+     *
+     * @return true if the email was saved (caller re-renders the profile)
+     */
+    private boolean editOfficerProfile(Scanner scanner, User officer) {
+        if (officer == null) {
+            System.out.println(ConsoleTheme.warn("[WARN] Officer account not found. Cannot edit."));
+            return false;
+        }
+
+        clearConsole();
+        System.out.println(ConsoleTheme.border("================================================================"));
+        System.out.println(ConsoleTheme.header("              NEXTSTEP | PLACEMENT OFFICER PORTAL"));
+        System.out.println(ConsoleTheme.header("                       EDIT MY PROFILE"));
+        System.out.println(ConsoleTheme.border("================================================================"));
+        System.out.println(ConsoleTheme.cyan("  Press ENTER to keep the current value in [brackets]."));
+        System.out.println(ConsoleTheme.dim("  Username (" + officer.getUsername() + ") and Role (" + officer.getRole() + ") cannot be changed."));
+        System.out.println(ConsoleTheme.divider("----------------------------------------------------------------"));
+
+        String currentEmail = officer.getEmail();
+        String emailInput = readField(scanner, "Official Email             : [" + currentEmail + "] ");
+        if (emailInput.isEmpty() || emailInput.equalsIgnoreCase(currentEmail)) {
+            System.out.println(ConsoleTheme.dim("  No changes made."));
+            return false;
+        }
+        if (!ValidationUtil.isValidEmail(emailInput)) {
+            System.out.println(ConsoleTheme.warn("[WARN] Invalid email format. Keeping current email."));
+            return false;
+        }
+
+        try {
+            if (userDAO.existsByEmail(emailInput)) {
+                System.out.println(ConsoleTheme.warn("[WARN] Email already registered to another account. Keeping current email."));
+                return false;
+            }
+            if (!userDAO.updateEmail(officer.getUsername(), emailInput)) {
+                System.out.println(ConsoleTheme.red("[ERROR] Email update failed: account record not found."));
+                return false;
+            }
+        } catch (SQLException e) {
+            System.out.println(ConsoleTheme.red("[ERROR] Database error while saving profile: " + e.getMessage()));
+            return false;
+        }
+
+        officer.setEmail(emailInput);
+        System.out.println(ConsoleTheme.success("[SUCCESS] Profile updated successfully!"));
+        return true;
     }
 
     private void showPresentationControls(Scanner scanner) {

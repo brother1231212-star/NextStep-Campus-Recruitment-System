@@ -1223,13 +1223,13 @@ public class ConsoleInputEdgeCaseTestRunner {
                                     rendered.contains("2. Check Job Eligibility & Skill Match") &&
                                     rendered.contains("3. Apply for an Eligible Job") &&
                                     rendered.contains("4. View My Applications") &&
+                                    rendered.contains("5. View My Profile") &&
                                     rendered.contains("0. Sign Out");
                 boolean noComingSoon = !rendered.contains("Coming Soon") &&
-                                       !rendered.contains("View My Profile") &&
                                        !rendered.contains("Update My Profile");
 
                 if (headerOk && studentInfoOk && optionsOk && noComingSoon) {
-                    pass("SD.1: Page 6 header, student details, and 4 logical options match clean specifications with no unfinished items");
+                    pass("SD.1: Page 6 header, student details, and 5 logical options match clean specifications with no unfinished items");
                 } else {
                     fail("SD.1", "Page 6 layout mismatch");
                 }

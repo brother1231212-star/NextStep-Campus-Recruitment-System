@@ -30,6 +30,10 @@ public class DatabaseConnection {
 
     private static final String DRIVER_CLASS = "com.mysql.cj.jdbc.Driver";
     private static final String CONFIG_FILE_PATH = "config/db.properties";
+    private static final String[] EXPECTED_TABLES = {
+        "users", "students", "student_skills", "companies",
+        "jobs", "job_eligible_branches", "job_required_skills", "applications", "events"
+    };
 
     private static String dbUrl;
     private static String dbUser;
@@ -182,7 +186,7 @@ public class DatabaseConnection {
             // 1. Run schema.sql
             System.out.println("[INFO] Executing database/schema.sql...");
             executeSqlScript(serverConn, "database/schema.sql");
-            System.out.println("[SUCCESS] Database 'nextstep_db' and 8 tables initialized.");
+            System.out.println("[SUCCESS] Database 'nextstep_db' and 9 tables initialized.");
 
             // 2. Run sample_data.sql
             System.out.println("[INFO] Executing database/sample_data.sql...");
@@ -194,6 +198,41 @@ public class DatabaseConnection {
             System.err.println("[ERROR] Database initialization failed: " + e.getMessage());
             return false;
         }
+    }
+
+    /**
+     * Idempotently synchronizes the live database with database/schema.sql.
+     * Every DDL statement in schema.sql uses CREATE ... IF NOT EXISTS, so this
+     * is safe to run on every startup: existing tables/data are untouched, but
+     * tables added after the database was first created (e.g. events) are created.
+     *
+     * @return true if schema.sql executed successfully
+     */
+    public static boolean ensureSchema() {
+        try (Connection serverConn = getRootServerConnection()) {
+            executeSqlScript(serverConn, "database/schema.sql");
+            return true;
+        } catch (Exception e) {
+            System.err.println("[WARN] Schema sync failed: " + e.getMessage());
+            return false;
+        }
+    }
+
+    private static int verifyTables(Connection conn) throws SQLException {
+        DatabaseMetaData meta = conn.getMetaData();
+        int foundCount = 0;
+        for (String table : EXPECTED_TABLES) {
+            try (ResultSet rs = meta.getTables("nextstep_db", null, table, new String[]{"TABLE"})) {
+                if (rs.next()) {
+                    System.out.println("  [TABLE FOUND] " + table);
+                    foundCount++;
+                } else {
+                    System.out.println("  [TABLE MISSING] " + table);
+                }
+            }
+        }
+        System.out.println("[RESULT] Verified tables: " + foundCount + " / " + EXPECTED_TABLES.length);
+        return foundCount;
     }
 
     /**
@@ -243,27 +282,19 @@ public class DatabaseConnection {
                         }
                     }
 
-                    // Verify tables
-                    String[] expectedTables = {
-                        "users", "students", "student_skills", "companies",
-                        "jobs", "job_eligible_branches", "job_required_skills", "applications"
-                    };
-                    int foundCount = 0;
-                    for (String table : expectedTables) {
-                        try (ResultSet rs = meta.getTables("nextstep_db", null, table, new String[]{"TABLE"})) {
-                            if (rs.next()) {
-                                System.out.println("  [TABLE FOUND] " + table);
-                                foundCount++;
-                            } else {
-                                System.out.println("  [TABLE MISSING] " + table);
-                            }
+                    // Verify tables; self-heal missing tables (e.g. a database
+                    // created before the events table existed) via schema sync.
+                    int foundCount = verifyTables(activeConn);
+                    if (foundCount < EXPECTED_TABLES.length) {
+                        System.out.println("[INFO] Missing tables detected. Syncing schema from database/schema.sql...");
+                        if (ensureSchema()) {
+                            foundCount = verifyTables(activeConn);
                         }
                     }
-                    System.out.println("[RESULT] Verified tables: " + foundCount + " / " + expectedTables.length);
 
                     System.out.println("[SUCCESS] Connection closed cleanly.");
                     System.out.println("--------------------------------------------------");
-                    return foundCount == expectedTables.length;
+                    return foundCount == EXPECTED_TABLES.length;
                 }
             }
         } catch (Exception e) {

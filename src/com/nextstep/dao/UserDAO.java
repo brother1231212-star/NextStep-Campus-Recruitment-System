@@ -85,6 +85,57 @@ public class UserDAO {
     }
 
     /**
+     * Updates the stored PBKDF2 password hash for a username.
+     * Used only to re-sync the fixed Quick Demo Sign-In accounts to the
+     * documented demo password. Callers must pass an already-hashed value.
+     *
+     * @param username account username
+     * @param passwordHash PBKDF2-encoded hash (see AuthService.hashPassword)
+     * @return boolean true if a row was updated
+     * @throws SQLException on database error
+     */
+    public boolean updatePasswordHash(String username, String passwordHash) throws SQLException {
+        if (username == null || username.trim().isEmpty() || passwordHash == null || passwordHash.isEmpty()) {
+            return false;
+        }
+
+        String sql = "UPDATE users SET password_hash = ? WHERE username = ?";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setString(1, passwordHash);
+            stmt.setString(2, username.trim());
+            return stmt.executeUpdate() > 0;
+        }
+    }
+
+    /**
+     * Updates the email address for a username. Used by the Edit Profile
+     * flows; callers must validate format and uniqueness beforehand.
+     *
+     * @param username account username
+     * @param email new email address
+     * @return boolean true if a row was updated
+     * @throws SQLException on database error
+     */
+    public boolean updateEmail(String username, String email) throws SQLException {
+        if (username == null || username.trim().isEmpty() || email == null || email.trim().isEmpty()) {
+            return false;
+        }
+
+        String sql = "UPDATE users SET email = ? WHERE username = ?";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setString(1, email.trim());
+            stmt.setString(2, username.trim());
+            return stmt.executeUpdate() > 0;
+        }
+    }
+
+    /**
      * Finds a user by their unique username.
      * 
      * @param username username to look up

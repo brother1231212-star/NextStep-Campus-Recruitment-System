@@ -6,7 +6,7 @@ public class InspectDatabase {
         try (Connection conn = DatabaseConnection.getConnection()) {
             DatabaseMetaData meta = conn.getMetaData();
             System.out.println("=== 1. TABLE COUNTS ===");
-            String[] tables = {"users", "students", "student_skills", "companies", "jobs", "job_eligible_branches", "job_required_skills", "applications"};
+            String[] tables = {"users", "students", "student_skills", "companies", "jobs", "job_eligible_branches", "job_required_skills", "applications", "events"};
             for (String t : tables) {
                 try (Statement stmt = conn.createStatement();
                      ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM " + t)) {

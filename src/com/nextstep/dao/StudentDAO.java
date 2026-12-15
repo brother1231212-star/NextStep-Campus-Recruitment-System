@@ -245,6 +245,56 @@ public class StudentDAO {
     }
 
     /**
+     * Transactionally updates a student's profile fields and replaces the
+     * full skill set. Used by the Edit Profile flow: core columns are updated
+     * and student_skills rows are deleted/re-inserted atomically.
+     */
+    public boolean updateStudentProfile(Student student, List<String> skills) throws SQLException {
+        if (student == null || student.getId() <= 0) {
+            return false;
+        }
+
+        String updateSql = "UPDATE students SET full_name = ?, phone = ?, branch = ?, cgpa = ?, active_backlogs = ?, graduation_year = ? " +
+                           "WHERE id = ?";
+        String deleteSkillsSql = "DELETE FROM student_skills WHERE student_id = ?";
+
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                int updated;
+                try (PreparedStatement stmt = conn.prepareStatement(updateSql)) {
+                    stmt.setString(1, student.getFullName().trim());
+                    stmt.setString(2, student.getPhone().trim());
+                    stmt.setString(3, student.getBranch().trim());
+                    stmt.setDouble(4, student.getCgpa());
+                    stmt.setInt(5, student.getActiveBacklogs());
+                    stmt.setInt(6, student.getGraduationYear());
+                    stmt.setInt(7, student.getId());
+                    updated = stmt.executeUpdate();
+                }
+                if (updated == 0) {
+                    conn.rollback();
+                    return false;
+                }
+
+                try (PreparedStatement stmt = conn.prepareStatement(deleteSkillsSql)) {
+                    stmt.setInt(1, student.getId());
+                    stmt.executeUpdate();
+                }
+                saveStudentSkills(conn, student.getId(), skills);
+
+                conn.commit();
+                return true;
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        }
+    }
+
+    /**
      * Helper method to map a ResultSet row to a Student model and populate their skills.
      */
     private Student mapRowToStudent(ResultSet rs) throws SQLException {

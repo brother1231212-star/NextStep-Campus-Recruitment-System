@@ -5,6 +5,7 @@ import com.nextstep.dao.CompanyDAO;
 import com.nextstep.dao.EventDAO;
 import com.nextstep.dao.JobDAO;
 import com.nextstep.dao.StudentDAO;
+import com.nextstep.database.DatabaseConnection;
 import com.nextstep.model.Application;
 import com.nextstep.model.ApplicationStatus;
 import com.nextstep.model.Event;
@@ -915,8 +916,35 @@ public class RecruitmentService {
 
         List<Application> allApps = applicationDAO.findAllApplications();
         List<Job> allJobs = jobDAO.findAllJobs();
-        List<Event> allEvents = eventDAO.findAllEvents();
-        List<Event> upcomingEvents = eventDAO.findUpcomingEvents();
+        List<Event> allEvents;
+        List<Event> upcomingEvents;
+        try {
+            allEvents = eventDAO.findAllEvents();
+            upcomingEvents = eventDAO.findUpcomingEvents();
+        } catch (SQLException e) {
+            // 1146 = table doesn't exist: databases created before the events
+            // table was added to schema.sql. Self-heal once and retry; if the
+            // schema still cannot be synced, degrade event stats to zero
+            // instead of failing the whole statistics page.
+            if (e.getErrorCode() != 1146) {
+                throw e;
+            }
+            if (DatabaseConnection.ensureSchema()) {
+                try {
+                    allEvents = eventDAO.findAllEvents();
+                    upcomingEvents = eventDAO.findUpcomingEvents();
+                } catch (SQLException retryEx) {
+                    if (retryEx.getErrorCode() != 1146) {
+                        throw retryEx;
+                    }
+                    allEvents = Collections.emptyList();
+                    upcomingEvents = Collections.emptyList();
+                }
+            } else {
+                allEvents = Collections.emptyList();
+                upcomingEvents = Collections.emptyList();
+            }
+        }
 
         long totalStudents = studentDAO.countStudents();
         long totalCompanies = companyDAO.countCompanies();
@@ -952,8 +980,8 @@ public class RecruitmentService {
         stats.put("pendingStudents", pendingStudents);
         stats.put("averageCtcLpa", avgCtc);
         stats.put("maxCtcLpa", maxCtc);
-        stats.put("totalEvents", allEvents.size());
-        stats.put("upcomingEvents", upcomingEvents.size());
+        stats.put("totalEvents", (long) allEvents.size());
+        stats.put("upcomingEvents", (long) upcomingEvents.size());
         stats.put("completedEvents", allEvents.stream().filter(e -> "COMPLETED".equals(e.getStatus())).count());
 
         return stats;
