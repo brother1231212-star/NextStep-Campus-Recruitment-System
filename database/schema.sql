@@ -148,3 +148,28 @@ CREATE TABLE IF NOT EXISTS applications (
     INDEX idx_applications_job (job_id),
     INDEX idx_applications_status (status)
 ) ENGINE=InnoDB;
+
+-- =====================================================================
+-- TABLE 9: events
+-- Purpose: Manages placement-related events (workshops, seminars, job fairs, etc.)
+-- Placement Officers can create and manage events, students can view upcoming events.
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS events (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(200) NOT NULL,
+    description TEXT,
+    event_type ENUM('WORKSHOP', 'SEMINAR', 'JOB_FAIR', 'INTERVIEW', 'TRAINING', 'OTHER') NOT NULL DEFAULT 'WORKSHOP',
+    event_date DATE NOT NULL,
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
+    venue VARCHAR(200) NOT NULL,
+    organizer VARCHAR(100) NOT NULL,
+    max_attendees INT DEFAULT 0,
+    current_attendees INT NOT NULL DEFAULT 0,
+    status ENUM('UPCOMING', 'ONGOING', 'COMPLETED', 'CANCELLED') NOT NULL DEFAULT 'UPCOMING',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_events_date (event_date),
+    INDEX idx_events_status (status),
+    INDEX idx_events_type (event_type)
+) ENGINE=InnoDB;

@@ -1,9 +1,13 @@
 package com.nextstep.service;
 
 import com.nextstep.dao.ApplicationDAO;
+import com.nextstep.dao.CompanyDAO;
+import com.nextstep.dao.EventDAO;
 import com.nextstep.dao.JobDAO;
+import com.nextstep.dao.StudentDAO;
 import com.nextstep.model.Application;
 import com.nextstep.model.ApplicationStatus;
+import com.nextstep.model.Event;
 import com.nextstep.model.Job;
 import com.nextstep.model.Role;
 import com.nextstep.model.Student;
@@ -16,8 +20,10 @@ import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -26,7 +32,7 @@ import java.util.stream.Collectors;
  * RecruitmentService
  * 
  * Handles recruitment operations, eligibility verification, application lifecycle,
- * and reporting.
+ * event management, and reporting.
  * 
  * Course Handout (25CSE0202) Syllabus Mapping:
  * - Lambda Expressions: Lectures 43–44 (Custom comparator for compensation sorting).
@@ -37,15 +43,24 @@ public class RecruitmentService {
 
     private final JobDAO jobDAO;
     private final ApplicationDAO applicationDAO;
+    private final EventDAO eventDAO;
+    private final StudentDAO studentDAO;
+    private final CompanyDAO companyDAO;
 
     public RecruitmentService() {
         this.jobDAO = new JobDAO();
         this.applicationDAO = new ApplicationDAO();
+        this.eventDAO = new EventDAO();
+        this.studentDAO = new StudentDAO();
+        this.companyDAO = new CompanyDAO();
     }
 
     public RecruitmentService(JobDAO jobDAO, ApplicationDAO applicationDAO) {
         this.jobDAO = jobDAO;
         this.applicationDAO = applicationDAO;
+        this.eventDAO = new EventDAO();
+        this.studentDAO = new StudentDAO();
+        this.companyDAO = new CompanyDAO();
     }
 
     /**
@@ -723,5 +738,239 @@ public class RecruitmentService {
         }
 
         return parsedList;
+    }
+
+    // =========================================================================
+    // EVENT MANAGEMENT
+    // =========================================================================
+
+    /**
+     * Creates a new placement event.
+     * Restricted to PLACEMENT_OFFICER role.
+     * 
+     * @param actor The logged-in placement officer
+     * @param event Event entity to create
+     * @return Event the created event with database-assigned ID
+     * @throws SecurityException if actor is not a PLACEMENT_OFFICER
+     * @throws SQLException on database errors
+     */
+    public Event createEvent(User actor, Event event) throws SQLException {
+        if (actor == null || actor.getRole() != Role.PLACEMENT_OFFICER) {
+            throw new SecurityException("Access denied: Only placement officers can create events.");
+        }
+        if (event == null) {
+            throw new IllegalArgumentException("Event cannot be null");
+        }
+        return eventDAO.createEvent(event);
+    }
+
+    /**
+     * Retrieves all events in the system.
+     * 
+     * @return List of all Event records
+     * @throws SQLException on database errors
+     */
+    public List<Event> getAllEvents() throws SQLException {
+        return eventDAO.findAllEvents();
+    }
+
+    /**
+     * Retrieves all upcoming events (event_date >= today).
+     * 
+     * @return List of upcoming Event records
+     * @throws SQLException on database errors
+     */
+    public List<Event> getUpcomingEvents() throws SQLException {
+        return eventDAO.findUpcomingEvents();
+    }
+
+    /**
+     * Retrieves events by status.
+     * 
+     * @param status Event status filter
+     * @return List of events with matching status
+     * @throws SQLException on database errors
+     */
+    public List<Event> getEventsByStatus(String status) throws SQLException {
+        return eventDAO.findByStatus(status);
+    }
+
+    /**
+     * Retrieves an event by its ID.
+     * 
+     * @param eventId Event ID
+     * @return Event object if found, null otherwise
+     * @throws SQLException on database errors
+     */
+    public Event getEventById(int eventId) throws SQLException {
+        return eventDAO.findById(eventId);
+    }
+
+    /**
+     * Updates an existing event.
+     * Restricted to PLACEMENT_OFFICER role.
+     * 
+     * @param actor The logged-in placement officer
+     * @param event Event entity with updated values
+     * @return boolean true if updated successfully
+     * @throws SecurityException if actor is not a PLACEMENT_OFFICER
+     * @throws SQLException on database errors
+     */
+    public boolean updateEvent(User actor, Event event) throws SQLException {
+        if (actor == null || actor.getRole() != Role.PLACEMENT_OFFICER) {
+            throw new SecurityException("Access denied: Only placement officers can update events.");
+        }
+        if (event == null) {
+            return false;
+        }
+        return eventDAO.updateEvent(event);
+    }
+
+    /**
+     * Updates an event's status.
+     * Restricted to PLACEMENT_OFFICER role.
+     * 
+     * @param actor The logged-in placement officer
+     * @param eventId Event ID
+     * @param status New status
+     * @return boolean true if updated successfully
+     * @throws SecurityException if actor is not a PLACEMENT_OFFICER
+     * @throws SQLException on database errors
+     */
+    public boolean updateEventStatus(User actor, int eventId, String status) throws SQLException {
+        if (actor == null || actor.getRole() != Role.PLACEMENT_OFFICER) {
+            throw new SecurityException("Access denied: Only placement officers can update event status.");
+        }
+        if (eventId <= 0 || status == null || status.trim().isEmpty()) {
+            return false;
+        }
+        return eventDAO.updateEventStatus(eventId, status);
+    }
+
+    /**
+     * Deletes an event.
+     * Restricted to PLACEMENT_OFFICER role.
+     * 
+     * @param actor The logged-in placement officer
+     * @param eventId Event ID to delete
+     * @return boolean true if deleted successfully
+     * @throws SecurityException if actor is not a PLACEMENT_OFFICER
+     * @throws SQLException on database errors
+     */
+    public boolean deleteEvent(User actor, int eventId) throws SQLException {
+        if (actor == null || actor.getRole() != Role.PLACEMENT_OFFICER) {
+            throw new SecurityException("Access denied: Only placement officers can delete events.");
+        }
+        if (eventId <= 0) {
+            return false;
+        }
+        return eventDAO.deleteEvent(eventId);
+    }
+
+    /**
+     * Increments the current attendees count for an event.
+     * 
+     * @param eventId Event ID
+     * @return boolean true if updated successfully
+     * @throws SQLException on database errors
+     */
+    public boolean registerForEvent(int eventId) throws SQLException {
+        return eventDAO.incrementAttendees(eventId);
+    }
+
+    /**
+     * Counts the total number of events.
+     * 
+     * @return int total count of event records
+     * @throws SQLException on database errors
+     */
+    public int countEvents() throws SQLException {
+        return eventDAO.countEvents();
+    }
+
+    /**
+     * Counts upcoming events.
+     * 
+     * @return int count of upcoming events
+     * @throws SQLException on database errors
+     */
+    public int countUpcomingEvents() throws SQLException {
+        return eventDAO.countUpcomingEvents();
+    }
+
+    /**
+     * Gets placement statistics overview for the dashboard.
+     * Demonstrates Streams and Collectors for comprehensive statistics.
+     * 
+     * @param actor The logged-in placement officer (can be null for public statistics page)
+     * @return Map of statistics
+     * @throws SecurityException if actor is provided but not a PLACEMENT_OFFICER
+     * @throws SQLException on database errors
+     */
+    public Map<String, Object> getPlacementStatistics(User actor) throws SQLException {
+        // Allow public access (actor == null) for statistics page, but require officer for internal calls
+        if (actor != null && actor.getRole() != Role.PLACEMENT_OFFICER) {
+            throw new SecurityException("Access denied: Only placement officers can view placement statistics.");
+        }
+
+        List<Application> allApps = applicationDAO.findAllApplications();
+        List<Job> allJobs = jobDAO.findAllJobs();
+        List<Event> allEvents = eventDAO.findAllEvents();
+        List<Event> upcomingEvents = eventDAO.findUpcomingEvents();
+
+        long totalStudents = studentDAO.countStudents();
+        long totalCompanies = companyDAO.countCompanies();
+        long totalApplications = allApps.size();
+        long openDrives = allJobs.stream().filter(j -> "OPEN".equalsIgnoreCase(j.getStatus())).count();
+        long placedStudents = allApps.stream().filter(a -> a.getStatus() == ApplicationStatus.SELECTED).count();
+        long shortlistedStudents = allApps.stream().filter(a -> a.getStatus() == ApplicationStatus.SHORTLISTED).count();
+        long rejectedStudents = allApps.stream().filter(a -> a.getStatus() == ApplicationStatus.REJECTED).count();
+        long pendingStudents = allApps.stream().filter(a -> a.getStatus() == ApplicationStatus.APPLIED).count();
+
+        double avgCtc = allJobs.stream()
+                .filter(j -> "OPEN".equalsIgnoreCase(j.getStatus()))
+                .filter(j -> j.getCtcLpa() != null)
+                .mapToDouble(j -> j.getCtcLpa().doubleValue())
+                .average()
+                .orElse(0.0);
+
+        double maxCtc = allJobs.stream()
+                .filter(j -> "OPEN".equalsIgnoreCase(j.getStatus()))
+                .filter(j -> j.getCtcLpa() != null)
+                .mapToDouble(j -> j.getCtcLpa().doubleValue())
+                .max()
+                .orElse(0.0);
+
+        Map<String, Object> stats = new HashMap<>();
+        stats.put("totalStudents", totalStudents);
+        stats.put("totalCompanies", totalCompanies);
+        stats.put("totalApplications", totalApplications);
+        stats.put("openDrives", openDrives);
+        stats.put("placedStudents", placedStudents);
+        stats.put("shortlistedStudents", shortlistedStudents);
+        stats.put("rejectedStudents", rejectedStudents);
+        stats.put("pendingStudents", pendingStudents);
+        stats.put("averageCtcLpa", avgCtc);
+        stats.put("maxCtcLpa", maxCtc);
+        stats.put("totalEvents", allEvents.size());
+        stats.put("upcomingEvents", upcomingEvents.size());
+        stats.put("completedEvents", allEvents.stream().filter(e -> "COMPLETED".equals(e.getStatus())).count());
+
+        return stats;
+    }
+
+    /**
+     * Gets placement statistics overview for the officer dashboard (requires authentication).
+     * 
+     * @param actor The logged-in placement officer
+     * @return Map of statistics
+     * @throws SecurityException if actor is not a PLACEMENT_OFFICER
+     * @throws SQLException on database errors
+     */
+    public Map<String, Object> getOfficerPlacementStatistics(User actor) throws SQLException {
+        if (actor == null || actor.getRole() != Role.PLACEMENT_OFFICER) {
+            throw new SecurityException("Access denied: Only placement officers can view placement statistics.");
+        }
+        return getPlacementStatistics(actor);
     }
 }

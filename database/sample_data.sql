@@ -94,3 +94,46 @@ UNION ALL
 SELECT j.id, 'Java' FROM jobs j JOIN companies c ON j.company_id = c.id WHERE c.name = 'Quantum Robotics Labs' AND j.title = 'Firmware & Systems Trainee'
 UNION ALL
 SELECT j.id, 'Problem Solving' FROM jobs j JOIN companies c ON j.company_id = c.id WHERE c.name = 'Quantum Robotics Labs' AND j.title = 'Firmware & Systems Trainee';
+
+-- 5. Fictional Placement Events (Idempotent via NOT EXISTS guard)
+-- Event 1: Resume Building Workshop
+INSERT INTO events (title, description, event_type, event_date, start_time, end_time, venue, organizer, max_attendees, current_attendees, status)
+SELECT 'Resume Building Workshop', 'Learn how to craft a professional resume that stands out to recruiters. Covers formatting, keywords, and ATS optimization.', 'WORKSHOP', DATE_ADD(CURDATE(), INTERVAL 7 DAY), '10:00:00', '12:00:00', 'Auditorium A', 'Prof. Vihaan Mehta', 100, 45, 'UPCOMING'
+WHERE NOT EXISTS (
+    SELECT 1 FROM events e WHERE e.title = 'Resume Building Workshop' AND e.event_date = DATE_ADD(CURDATE(), INTERVAL 7 DAY)
+);
+
+-- Event 2: Mock Interview Session
+INSERT INTO events (title, description, event_type, event_date, start_time, end_time, venue, organizer, max_attendees, current_attendees, status)
+SELECT 'Mock Interview Session', 'Practice technical and HR interviews with industry professionals. Get personalized feedback on your performance.', 'TRAINING', DATE_ADD(CURDATE(), INTERVAL 14 DAY), '14:00:00', '17:00:00', 'Seminar Hall B', 'Prof. Vihaan Mehta', 50, 28, 'UPCOMING'
+WHERE NOT EXISTS (
+    SELECT 1 FROM events e WHERE e.title = 'Mock Interview Session' AND e.event_date = DATE_ADD(CURDATE(), INTERVAL 14 DAY)
+);
+
+-- Event 3: Campus Job Fair 2026
+INSERT INTO events (title, description, event_type, event_date, start_time, end_time, venue, organizer, max_attendees, current_attendees, status)
+SELECT 'Campus Job Fair 2026', 'Annual campus recruitment drive with 20+ companies hiring across IT, Core, and FinTech domains. Open to all final year students.', 'JOB_FAIR', DATE_ADD(CURDATE(), INTERVAL 21 DAY), '09:00:00', '17:00:00', 'Main Campus Ground', 'Prof. Vihaan Mehta', 500, 312, 'UPCOMING'
+WHERE NOT EXISTS (
+    SELECT 1 FROM events e WHERE e.title = 'Campus Job Fair 2026' AND e.event_date = DATE_ADD(CURDATE(), INTERVAL 21 DAY)
+);
+
+-- Event 4: Technical Seminar - Cloud Computing Trends
+INSERT INTO events (title, description, event_type, event_date, start_time, end_time, venue, organizer, max_attendees, current_attendees, status)
+SELECT 'Technical Seminar - Cloud Computing Trends', 'Expert talk on latest cloud technologies, serverless architectures, and career opportunities in Cloud & DevOps.', 'SEMINAR', DATE_ADD(CURDATE(), INTERVAL 3 DAY), '11:00:00', '13:00:00', 'Conference Room 1', 'Prof. Vihaan Mehta', 80, 52, 'UPCOMING'
+WHERE NOT EXISTS (
+    SELECT 1 FROM events e WHERE e.title = 'Technical Seminar - Cloud Computing Trends' AND e.event_date = DATE_ADD(CURDATE(), INTERVAL 3 DAY)
+);
+
+-- Event 5: Aptitude Test Preparation Workshop
+INSERT INTO events (title, description, event_type, event_date, start_time, end_time, venue, organizer, max_attendees, current_attendees, status)
+SELECT 'Aptitude Test Preparation Workshop', 'Comprehensive session covering quantitative aptitude, logical reasoning, and verbal ability for placement tests.', 'WORKSHOP', DATE_ADD(CURDATE(), INTERVAL 10 DAY), '15:00:00', '18:00:00', 'Computer Lab 3', 'Prof. Vihaan Mehta', 120, 67, 'UPCOMING'
+WHERE NOT EXISTS (
+    SELECT 1 FROM events e WHERE e.title = 'Aptitude Test Preparation Workshop' AND e.event_date = DATE_ADD(CURDATE(), INTERVAL 10 DAY)
+);
+
+-- Event 6: Completed Event - Company Interaction Session
+INSERT INTO events (title, description, event_type, event_date, start_time, end_time, venue, organizer, max_attendees, current_attendees, status)
+SELECT 'Company Interaction Session - Nexis Cloud', 'Interactive session with Nexis Cloud Technologies hiring team. Learn about company culture, projects, and interview process.', 'INTERVIEW', DATE_SUB(CURDATE(), INTERVAL 2 DAY), '16:00:00', '17:30:00', 'Seminar Hall A', 'Prof. Vihaan Mehta', 60, 58, 'COMPLETED'
+WHERE NOT EXISTS (
+    SELECT 1 FROM events e WHERE e.title = 'Company Interaction Session - Nexis Cloud' AND e.event_date = DATE_SUB(CURDATE(), INTERVAL 2 DAY)
+);

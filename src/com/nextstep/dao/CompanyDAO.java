@@ -80,6 +80,24 @@ public class CompanyDAO {
         return null;
     }
 
+    /**
+     * Counts the total number of registered companies.
+     *
+     * @return int total count of company records
+     * @throws SQLException on database error
+     */
+    public int countCompanies() throws SQLException {
+        String sql = "SELECT COUNT(*) FROM companies";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql);
+             ResultSet rs = stmt.executeQuery()) {
+            if (rs.next()) {
+                return rs.getInt(1);
+            }
+            return 0;
+        }
+    }
+
     private Company mapRowToCompany(ResultSet rs) throws SQLException {
         int id = rs.getInt("id");
         String name = rs.getString("name");

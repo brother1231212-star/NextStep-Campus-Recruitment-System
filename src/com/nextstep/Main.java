@@ -8,6 +8,7 @@ import com.nextstep.dao.UserDAO;
 import com.nextstep.model.Application;
 import com.nextstep.model.ApplicationStatus;
 import com.nextstep.model.Company;
+import com.nextstep.model.Event;
 import com.nextstep.model.Job;
 import com.nextstep.model.Role;
 import com.nextstep.model.Student;
@@ -237,34 +238,131 @@ public class Main {
     }
 
     /**
-     * Displays genuine Campus Recruitment Statistics directly from MySQL database.
+     * Displays comprehensive Campus Recruitment Statistics directly from MySQL database.
+     * Shows overview of current campus placement system including students, drives, applications, events, and key metrics.
      */
     public void showCampusRecruitmentStatistics(Scanner scanner) {
         clearConsole();
         System.out.println(ConsoleTheme.border("================================================================"));
         System.out.println(ConsoleTheme.header("           NEXTSTEP | CAMPUS RECRUITMENT SYSTEM (2026)"));
-        System.out.println(ConsoleTheme.header("                 CAMPUS RECRUITMENT METRICS"));
+        System.out.println(ConsoleTheme.header("           COMPREHENSIVE PLACEMENT STATISTICS DASHBOARD"));
         System.out.println(ConsoleTheme.border("================================================================"));
+
         try {
-            long openJobs = recruitmentService.countOpenJobs();
-            List<Company> companies = companyDAO.findAllCompanies();
-            List<String> distinctHiring = recruitmentService.getDistinctHiringCompanies();
-            System.out.println(ConsoleTheme.label("  Registered Partner Companies : ") + companies.size());
-            System.out.println(ConsoleTheme.label("  Active Recruitment Drives    : ") + openJobs);
-            System.out.println(ConsoleTheme.label("  Hiring Partners              : ") + String.join(", ", distinctHiring));
-            System.out.println(ConsoleTheme.divider("----------------------------------------------------------------"));
+            // Fetch comprehensive statistics using the new method
+            Map<String, Object> stats = recruitmentService.getPlacementStatistics(null); // Allow public access for stats page
+            
+            // Section 1: Student & Company Overview
+            System.out.println(ConsoleTheme.cyan("  ┌──────────────────────────────────────────────────────────┐"));
+            System.out.println(ConsoleTheme.cyan("  │") + ConsoleTheme.header("           STUDENT & COMPANY OVERVIEW                     ") + ConsoleTheme.cyan("│"));
+            System.out.println(ConsoleTheme.cyan("  └──────────────────────────────────────────────────────────┘"));
+            System.out.println(ConsoleTheme.label("  Total Registered Students     : ") + ConsoleTheme.text(String.valueOf(stats.get("totalStudents"))));
+            System.out.println(ConsoleTheme.label("  Registered Partner Companies  : ") + ConsoleTheme.text(String.valueOf(stats.get("totalCompanies"))));
+            System.out.println();
+
+            // Section 2: Recruitment Drives & Applications
+            System.out.println(ConsoleTheme.cyan("  ┌──────────────────────────────────────────────────────────┐"));
+            System.out.println(ConsoleTheme.cyan("  │") + ConsoleTheme.header("           RECRUITMENT DRIVES & APPLICATIONS                ") + ConsoleTheme.cyan("│"));
+            System.out.println(ConsoleTheme.cyan("  └──────────────────────────────────────────────────────────┘"));
+            System.out.println(ConsoleTheme.label("  Active Recruitment Drives     : ") + ConsoleTheme.text(String.valueOf(stats.get("openDrives"))));
+            System.out.println(ConsoleTheme.label("  Total Applications Received   : ") + ConsoleTheme.text(String.valueOf(stats.get("totalApplications"))));
+            System.out.println();
+
+            // Section 3: Application Pipeline Breakdown
+            System.out.println(ConsoleTheme.cyan("  ┌──────────────────────────────────────────────────────────┐"));
+            System.out.println(ConsoleTheme.cyan("  │") + ConsoleTheme.header("           APPLICATION PIPELINE BREAKDOWN                   ") + ConsoleTheme.cyan("│"));
+            System.out.println(ConsoleTheme.cyan("  └──────────────────────────────────────────────────────────┘"));
             List<Application> allApps = applicationDAO.findAllApplications();
             Map<ApplicationStatus, Long> summary = allApps.stream()
                     .collect(Collectors.groupingBy(Application::getStatus, Collectors.counting()));
-            System.out.println(ConsoleTheme.text("  Application Pipeline Breakdown (groupingBy):"));
+            
             for (ApplicationStatus status : ApplicationStatus.values()) {
                 long count = summary.getOrDefault(status, 0L);
-                System.out.printf("    %-15s : %d%n", status.name(), count);
+                String colorCode;
+                switch (status) {
+                    case SELECTED -> colorCode = ConsoleTheme.green(String.format("%-15s : %d", status.name(), count));
+                    case SHORTLISTED -> colorCode = ConsoleTheme.blue(String.format("%-15s : %d", status.name(), count));
+                    case APPLIED -> colorCode = ConsoleTheme.cyan(String.format("%-15s : %d", status.name(), count));
+                    case REJECTED -> colorCode = ConsoleTheme.red(String.format("%-15s : %d", status.name(), count));
+                    default -> colorCode = ConsoleTheme.text(String.format("%-15s : %d", status.name(), count));
+                }
+                System.out.println("    " + colorCode);
             }
-            System.out.println(ConsoleTheme.divider("----------------------------------------------------------------"));
+            System.out.println();
+
+            // Section 4: Placement Outcomes
+            System.out.println(ConsoleTheme.cyan("  ┌──────────────────────────────────────────────────────────┐"));
+            System.out.println(ConsoleTheme.cyan("  │") + ConsoleTheme.header("           PLACEMENT OUTCOMES & METRICS                     ") + ConsoleTheme.cyan("│"));
+            System.out.println(ConsoleTheme.cyan("  └──────────────────────────────────────────────────────────┘"));
+            long placed = (Long) stats.get("placedStudents");
+            long shortlisted = (Long) stats.get("shortlistedStudents");
+            long rejected = (Long) stats.get("rejectedStudents");
+            long pending = (Long) stats.get("pendingStudents");
+            long totalApps = (Long) stats.get("totalApplications");
+            
+            double placementRate = totalApps > 0 ? ((double) placed / totalApps) * 100 : 0.0;
+            double shortlistRate = totalApps > 0 ? ((double) shortlisted / totalApps) * 100 : 0.0;
+            
+            System.out.println(ConsoleTheme.label("  Students Placed (SELECTED)    : ") + ConsoleTheme.success(String.valueOf(placed)));
+            System.out.println(ConsoleTheme.label("  Students Shortlisted          : ") + ConsoleTheme.blue(String.valueOf(shortlisted)));
+            System.out.println(ConsoleTheme.label("  Applications Pending Review   : ") + ConsoleTheme.cyan(String.valueOf(pending)));
+            System.out.println(ConsoleTheme.label("  Applications Rejected         : ") + ConsoleTheme.red(String.valueOf(rejected)));
+            System.out.println(ConsoleTheme.divider("  ------------------------------------------------------------"));
+            System.out.println(ConsoleTheme.label("  Overall Placement Rate        : ") + ConsoleTheme.success(String.format("%.1f%%", placementRate)));
+            System.out.println(ConsoleTheme.label("  Shortlist Conversion Rate     : ") + ConsoleTheme.blue(String.format("%.1f%%", shortlistRate)));
+            System.out.println();
+
+            // Section 5: Compensation Statistics
+            System.out.println(ConsoleTheme.cyan("  ┌──────────────────────────────────────────────────────────┐"));
+            System.out.println(ConsoleTheme.cyan("  │") + ConsoleTheme.header("           COMPENSATION STATISTICS (CTC in LPA)             ") + ConsoleTheme.cyan("│"));
+            System.out.println(ConsoleTheme.cyan("  └──────────────────────────────────────────────────────────┘"));
+            double avgCtc = (Double) stats.get("averageCtcLpa");
+            double maxCtc = (Double) stats.get("maxCtcLpa");
+            System.out.println(ConsoleTheme.label("  Average Offered CTC           : ") + ConsoleTheme.text(String.format("%.2f LPA", avgCtc)));
+            System.out.println(ConsoleTheme.label("  Highest Offered CTC           : ") + ConsoleTheme.success(String.format("%.2f LPA", maxCtc)));
+            System.out.println();
+
+            // Section 6: Event Management Overview
+            System.out.println(ConsoleTheme.cyan("  ┌──────────────────────────────────────────────────────────┐"));
+            System.out.println(ConsoleTheme.cyan("  │") + ConsoleTheme.header("           PLACEMENT EVENTS OVERVIEW                        ") + ConsoleTheme.cyan("│"));
+            System.out.println(ConsoleTheme.cyan("  └──────────────────────────────────────────────────────────┘"));
+            long totalEvents = (Long) stats.get("totalEvents");
+            long upcomingEvents = (Long) stats.get("upcomingEvents");
+            long completedEvents = (Long) stats.get("completedEvents");
+            System.out.println(ConsoleTheme.label("  Total Events Organized        : ") + ConsoleTheme.text(String.valueOf(totalEvents)));
+            System.out.println(ConsoleTheme.label("  Upcoming Events               : ") + ConsoleTheme.blue(String.valueOf(upcomingEvents)));
+            System.out.println(ConsoleTheme.label("  Completed Events              : ") + ConsoleTheme.green(String.valueOf(completedEvents)));
+            
+            // Show upcoming events details
+            List<Event> upcoming = recruitmentService.getUpcomingEvents();
+            if (!upcoming.isEmpty()) {
+                System.out.println();
+                System.out.println(ConsoleTheme.text("  Upcoming Events:"));
+                for (Event e : upcoming) {
+                    System.out.println(ConsoleTheme.dim("    • ") + ConsoleTheme.text(e.getTitle()) + 
+                            ConsoleTheme.dim(" | ") + ConsoleTheme.text(e.getEventType()) + 
+                            ConsoleTheme.dim(" | ") + ConsoleTheme.text(e.getEventDate().toString()) + 
+                            ConsoleTheme.dim(" | ") + ConsoleTheme.text(e.getVenue()) + 
+                            ConsoleTheme.dim(" | Attendees: ") + ConsoleTheme.text(e.getCurrentAttendees() + "/" + (e.getMaxAttendees() > 0 ? e.getMaxAttendees() : "Unlimited")));
+                }
+            }
+            System.out.println();
+
+            // Section 7: Hiring Partners
+            System.out.println(ConsoleTheme.cyan("  ┌──────────────────────────────────────────────────────────┐"));
+            System.out.println(ConsoleTheme.cyan("  │") + ConsoleTheme.header("           HIRING PARTNERS                                  ") + ConsoleTheme.cyan("│"));
+            System.out.println(ConsoleTheme.cyan("  └──────────────────────────────────────────────────────────┘"));
+            List<Company> companies = companyDAO.findAllCompanies();
+            List<String> distinctHiring = recruitmentService.getDistinctHiringCompanies();
+            System.out.println(ConsoleTheme.label("  Registered Partners: ") + companies.size());
+            System.out.println(ConsoleTheme.label("  Active Hiring: ") + String.join(", ", distinctHiring));
+            System.out.println();
+
         } catch (Exception e) {
             System.out.println(ConsoleTheme.warn("  Statistics temporarily unavailable: " + e.getMessage()));
+            e.printStackTrace();
         }
+        System.out.println(ConsoleTheme.border("================================================================"));
         System.out.print(ConsoleTheme.dim("\nPress ENTER to return to Gateway... "));
         if (scanner.hasNextLine()) {
             scanner.nextLine();
@@ -1857,9 +1955,11 @@ public class Main {
         long totalDrives = 0;
         long totalApplicants = 0;
         long shortlistedCount = 0;
+        long upcomingEvents = 0;
         try {
             if (recruitmentService != null) {
                 totalDrives = recruitmentService.countOpenJobs();
+                upcomingEvents = recruitmentService.countUpcomingEvents();
                 if (officer != null) {
                     List<Application> apps = recruitmentService.getAllApplications(officer);
                     totalApplicants = apps.size();
@@ -1868,8 +1968,8 @@ public class Main {
             }
         } catch (Exception ignored) {}
         System.out.printf("  Officer: %s  |  ID: %s  |  Role: TPO Admin%n", officerName, officerId);
-        System.out.printf("  Total Drives: %d Open  |  Total Applicants: %d Students  |  Shortlisted: %d%n",
-                totalDrives, totalApplicants, shortlistedCount);
+        System.out.printf("  Total Drives: %d Open  |  Total Applicants: %d Students  |  Shortlisted: %d  |  Upcoming Events: %d%n",
+                totalDrives, totalApplicants, shortlistedCount, upcomingEvents);
         System.out.println(ConsoleTheme.divider("----------------------------------------------------------------"));
         System.out.println(ConsoleTheme.cyan("  ┌──────────────────────────────────────────────────────────┐"));
         System.out.println(ConsoleTheme.cyan("  │") + ConsoleTheme.text("                   ADMINISTRATIVE TOOLS                   ") + ConsoleTheme.cyan("│"));
@@ -1877,7 +1977,8 @@ public class Main {
         System.out.println(ConsoleTheme.text("    [1] Create & Publish New Job Opening"));
         System.out.println(ConsoleTheme.text("    [2] Manage Student Applications (Shortlist / Reject)"));
         System.out.println(ConsoleTheme.text("    [3] Export Placement Audit Ledger (CSV File)"));
-        System.out.println(ConsoleTheme.text("    [4] Presentation Visibility & Demo Controls"));
+        System.out.println(ConsoleTheme.text("    [4] Manage Placement Events (Create / View / Update)"));
+        System.out.println(ConsoleTheme.text("    [5] Presentation Visibility & Demo Controls"));
         System.out.println(ConsoleTheme.text("    [0] Sign Out"));
         System.out.println(ConsoleTheme.border("================================================================"));
     }
@@ -1906,7 +2007,8 @@ public class Main {
                 case "1" -> showCreateJobDrive(scanner, officer);
                 case "2" -> showApplicationRecords(scanner, officer);
                 case "3" -> exportApplicationsToCsvFlow(officer);
-                case "4" -> showPresentationControls(scanner);
+                case "4" -> showEventManagementMenu(scanner, officer);
+                case "5" -> showPresentationControls(scanner);
                 case "0" -> {
                     System.out.println("\nSigning out from Placement Officer Portal...");
                     inPortal = false;
@@ -1933,6 +2035,308 @@ public class Main {
             case 2 -> PresentationConfig.setOfficerCsvExportVisible(!PresentationConfig.isOfficerCsvExportVisible());
             case 3 -> PresentationConfig.resetDefaults();
             default -> {}
+        }
+    }
+
+    /**
+     * Event Management Menu for Placement Officers.
+     * Allows creating, viewing, updating, and deleting placement events.
+     */
+    private void showEventManagementMenu(Scanner scanner, User officer) {
+        boolean inEventMenu = true;
+        while (inEventMenu) {
+            clearConsole();
+            System.out.println(ConsoleTheme.border("================================================================"));
+            System.out.println(ConsoleTheme.header("              NEXTSTEP | PLACEMENT OFFICER PORTAL"));
+            System.out.println(ConsoleTheme.header("                 EVENT MANAGEMENT MENU"));
+            System.out.println(ConsoleTheme.border("================================================================"));
+            System.out.println();
+            System.out.println(ConsoleTheme.text("    [1] Create New Event"));
+            System.out.println(ConsoleTheme.text("    [2] View All Events"));
+            System.out.println(ConsoleTheme.text("    [3] View Upcoming Events"));
+            System.out.println(ConsoleTheme.text("    [4] Update Event Status"));
+            System.out.println(ConsoleTheme.text("    [5] Delete Event"));
+            System.out.println(ConsoleTheme.text("    [0] Back to Officer Dashboard"));
+            System.out.println();
+            System.out.println(ConsoleTheme.divider("----------------------------------------------------------------"));
+            System.out.print(ConsoleTheme.prompt("Enter your choice: "));
+            
+            if (!scanner.hasNextLine()) {
+                return;
+            }
+            String choice = scanner.nextLine().trim();
+            if (System.console() == null) {
+                System.out.println(choice);
+            }
+            System.out.println(ConsoleTheme.border("================================================================"));
+
+            switch (choice) {
+                case "1" -> createEventFlow(scanner, officer);
+                case "2" -> viewAllEventsFlow();
+                case "3" -> viewUpcomingEventsFlow();
+                case "4" -> updateEventStatusFlow(scanner, officer);
+                case "5" -> deleteEventFlow(scanner, officer);
+                case "0" -> inEventMenu = false;
+                default -> System.out.println("[WARN] Invalid option. Please try again.");
+            }
+            
+            if (inEventMenu) {
+                System.out.print("\nPress ENTER to continue...");
+                if (scanner.hasNextLine()) {
+                    scanner.nextLine();
+                }
+            }
+        }
+    }
+
+    /**
+     * Creates a new placement event.
+     */
+    private void createEventFlow(Scanner scanner, User officer) {
+        clearConsole();
+        System.out.println(ConsoleTheme.border("================================================================"));
+        System.out.println(ConsoleTheme.header("              NEXTSTEP | PLACEMENT OFFICER PORTAL"));
+        System.out.println(ConsoleTheme.header("                   CREATE NEW EVENT"));
+        System.out.println(ConsoleTheme.border("================================================================"));
+        System.out.println();
+
+        String[] prompts = {
+            "Event Title           : ",
+            "Description           : ",
+            "Event Type (WORKSHOP/SEMINAR/JOB_FAIR/INTERVIEW/TRAINING/OTHER) : ",
+            "Event Date (YYYY-MM-DD) : ",
+            "Start Time (HH:MM)    : ",
+            "End Time (HH:MM)      : ",
+            "Venue                 : ",
+            "Max Attendees (0 for unlimited) : "
+        };
+
+        String[] values = new String[prompts.length];
+        boolean[] isPassword = new boolean[prompts.length];
+
+        try {
+            fillMultiFieldFormFromIndex(scanner, prompts, isPassword, new int[]{}, values, 0);
+        } catch (Exception e) {
+            System.out.println("[ERROR] Failed to read form: " + e.getMessage());
+            return;
+        }
+
+        String title = values[0];
+        String description = values[1];
+        String eventType = values[2];
+        String eventDateStr = values[3];
+        String startTime = values[4];
+        String endTime = values[5];
+        String venue = values[6];
+        String maxAttendeesStr = values[7];
+
+        // Validate required fields
+        if (ValidationUtil.isNullOrBlank(title) || ValidationUtil.isNullOrBlank(eventType) ||
+            ValidationUtil.isNullOrBlank(eventDateStr) || ValidationUtil.isNullOrBlank(startTime) ||
+            ValidationUtil.isNullOrBlank(endTime) || ValidationUtil.isNullOrBlank(venue)) {
+            System.out.println("\n[ERROR] All required fields must be filled.");
+            return;
+        }
+
+        java.time.LocalDate eventDate;
+        try {
+            eventDate = java.time.LocalDate.parse(eventDateStr);
+        } catch (Exception e) {
+            System.out.println("\n[ERROR] Invalid date format. Use YYYY-MM-DD.");
+            return;
+        }
+
+        int maxAttendees = 0;
+        try {
+            maxAttendees = maxAttendeesStr.isEmpty() ? 0 : Integer.parseInt(maxAttendeesStr);
+        } catch (NumberFormatException e) {
+            System.out.println("\n[ERROR] Invalid max attendees value.");
+            return;
+        }
+
+        String organizer = officer.getUsername();
+        
+        try {
+            Event event = new Event(title, description, eventType.toUpperCase(), eventDate,
+                                   startTime, endTime, venue, organizer, maxAttendees);
+            Event createdEvent = recruitmentService.createEvent(officer, event);
+            System.out.println("\n[SUCCESS] Event created successfully!");
+            System.out.println("Event ID: " + createdEvent.getId());
+            System.out.println("Title: " + createdEvent.getTitle());
+            System.out.println("Date: " + createdEvent.getEventDate());
+            System.out.println("Time: " + createdEvent.getStartTime() + " - " + createdEvent.getEndTime());
+            System.out.println("Venue: " + createdEvent.getVenue());
+            System.out.println("Max Attendees: " + (createdEvent.getMaxAttendees() > 0 ? createdEvent.getMaxAttendees() : "Unlimited"));
+        } catch (SecurityException e) {
+            System.out.println("[SECURITY ERROR] " + e.getMessage());
+        } catch (SQLException e) {
+            System.out.println("[ERROR] Database error creating event: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Views all events in the system.
+     */
+    private void viewAllEventsFlow() {
+        clearConsole();
+        System.out.println(ConsoleTheme.border("================================================================"));
+        System.out.println(ConsoleTheme.header("              NEXTSTEP | PLACEMENT OFFICER PORTAL"));
+        System.out.println(ConsoleTheme.header("                    ALL EVENTS"));
+        System.out.println(ConsoleTheme.border("================================================================"));
+        System.out.println();
+
+        try {
+            List<Event> events = recruitmentService.getAllEvents();
+            if (events.isEmpty()) {
+                System.out.println(ConsoleTheme.warn("No events found in the system."));
+                return;
+            }
+
+            System.out.println(ConsoleTheme.divider("----------------------------------------------------------------"));
+            System.out.printf("%-4s | %-25s | %-12s | %-12s | %-15s | %-10s | %s%n",
+                    "ID", "Title", "Type", "Date", "Status", "Attendees", "Venue");
+            System.out.println(ConsoleTheme.divider("----------------------------------------------------------------"));
+            for (Event e : events) {
+                String title = e.getTitle() != null ? e.getTitle() : "N/A";
+                if (title.length() > 25) title = title.substring(0, 22) + "...";
+                String type = e.getEventType() != null ? e.getEventType() : "N/A";
+                String date = e.getEventDate() != null ? e.getEventDate().toString() : "N/A";
+                String status = e.getStatus() != null ? e.getStatus() : "N/A";
+                String attendees = e.getCurrentAttendees() + "/" + (e.getMaxAttendees() > 0 ? e.getMaxAttendees() : "∞");
+                String venue = e.getVenue() != null ? e.getVenue() : "N/A";
+                if (venue.length() > 15) venue = venue.substring(0, 12) + "...";
+
+                String coloredStatus;
+                switch (status) {
+                    case "UPCOMING" -> coloredStatus = ConsoleTheme.blue(String.format("%-10s", status));
+                    case "ONGOING" -> coloredStatus = ConsoleTheme.green(String.format("%-10s", status));
+                    case "COMPLETED" -> coloredStatus = ConsoleTheme.cyan(String.format("%-10s", status));
+                    case "CANCELLED" -> coloredStatus = ConsoleTheme.red(String.format("%-10s", status));
+                    default -> coloredStatus = String.format("%-10s", status);
+                }
+
+                System.out.printf("%-4d | %-25s | %-12s | %-12s | %s | %-10s | %s%n",
+                        e.getId(), title, type, date, coloredStatus, attendees, venue);
+            }
+            System.out.println(ConsoleTheme.divider("----------------------------------------------------------------"));
+        } catch (SQLException e) {
+            System.out.println("[ERROR] Failed to load events: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Views upcoming events only.
+     */
+    private void viewUpcomingEventsFlow() {
+        clearConsole();
+        System.out.println(ConsoleTheme.border("================================================================"));
+        System.out.println(ConsoleTheme.header("              NEXTSTEP | PLACEMENT OFFICER PORTAL"));
+        System.out.println(ConsoleTheme.header("               UPCOMING EVENTS"));
+        System.out.println(ConsoleTheme.border("================================================================"));
+        System.out.println();
+
+        try {
+            List<Event> events = recruitmentService.getUpcomingEvents();
+            if (events.isEmpty()) {
+                System.out.println(ConsoleTheme.warn("No upcoming events found."));
+                return;
+            }
+
+            System.out.println(ConsoleTheme.divider("----------------------------------------------------------------"));
+            System.out.printf("%-4s | %-25s | %-12s | %-12s | %-10s | %s%n",
+                    "ID", "Title", "Type", "Date", "Attendees", "Venue");
+            System.out.println(ConsoleTheme.divider("----------------------------------------------------------------"));
+            for (Event e : events) {
+                String title = e.getTitle() != null ? e.getTitle() : "N/A";
+                if (title.length() > 25) title = title.substring(0, 22) + "...";
+                String type = e.getEventType() != null ? e.getEventType() : "N/A";
+                String date = e.getEventDate() != null ? e.getEventDate().toString() : "N/A";
+                String attendees = e.getCurrentAttendees() + "/" + (e.getMaxAttendees() > 0 ? e.getMaxAttendees() : "∞");
+                String venue = e.getVenue() != null ? e.getVenue() : "N/A";
+                if (venue.length() > 15) venue = venue.substring(0, 12) + "...";
+
+                System.out.printf("%-4d | %-25s | %-12s | %-12s | %-10s | %s%n",
+                        e.getId(), title, type, date, attendees, venue);
+            }
+            System.out.println(ConsoleTheme.divider("----------------------------------------------------------------"));
+        } catch (SQLException e) {
+            System.out.println("[ERROR] Failed to load upcoming events: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Updates an event's status.
+     */
+    private void updateEventStatusFlow(Scanner scanner, User officer) {
+        System.out.println("\n--- UPDATE EVENT STATUS ---");
+        int eventId = readInt(scanner, "Enter Event ID: ");
+
+        try {
+            Event event = recruitmentService.getEventById(eventId);
+            if (event == null) {
+                System.out.println("[ERROR] Event with ID " + eventId + " not found.");
+                return;
+            }
+
+            System.out.println("Found Event: " + event.getTitle() + " | Current Status: " + event.getStatus());
+            System.out.println("\nSelect New Status:");
+            String[] statuses = {"UPCOMING", "ONGOING", "COMPLETED", "CANCELLED"};
+            for (int i = 0; i < statuses.length; i++) {
+                System.out.println((i + 1) + ". " + statuses[i]);
+            }
+
+            int statusChoice = readInt(scanner, "Choose status (1-" + statuses.length + "): ");
+            if (statusChoice < 1 || statusChoice > statuses.length) {
+                System.out.println("[ERROR] Invalid status selection.");
+                return;
+            }
+
+            String newStatus = statuses[statusChoice - 1];
+            boolean updated = recruitmentService.updateEventStatus(officer, eventId, newStatus);
+            if (updated) {
+                System.out.println("[SUCCESS] Event #" + eventId + " status successfully updated to " + newStatus + "!");
+            } else {
+                System.out.println("[ERROR] Update failed.");
+            }
+        } catch (SecurityException e) {
+            System.out.println("[SECURITY ERROR] " + e.getMessage());
+        } catch (SQLException e) {
+            System.out.println("[ERROR] Database error during status update: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Deletes an event.
+     */
+    private void deleteEventFlow(Scanner scanner, User officer) {
+        System.out.println("\n--- DELETE EVENT ---");
+        int eventId = readInt(scanner, "Enter Event ID to delete: ");
+
+        try {
+            Event event = recruitmentService.getEventById(eventId);
+            if (event == null) {
+                System.out.println("[ERROR] Event with ID " + eventId + " not found.");
+                return;
+            }
+
+            System.out.println("Found Event: " + event.getTitle() + " (" + event.getEventDate() + ")");
+            System.out.print("Are you sure you want to delete this event? (y/n): ");
+            String confirm = scanner.nextLine().trim();
+
+            if ("y".equalsIgnoreCase(confirm) || "yes".equalsIgnoreCase(confirm)) {
+                boolean deleted = recruitmentService.deleteEvent(officer, eventId);
+                if (deleted) {
+                    System.out.println("[SUCCESS] Event #" + eventId + " deleted successfully!");
+                } else {
+                    System.out.println("[ERROR] Delete failed.");
+                }
+            } else {
+                System.out.println("Deletion cancelled.");
+            }
+        } catch (SecurityException e) {
+            System.out.println("[SECURITY ERROR] " + e.getMessage());
+        } catch (SQLException e) {
+            System.out.println("[ERROR] Database error during deletion: " + e.getMessage());
         }
     }
 
